@@ -1,6 +1,6 @@
-# Automatio beside a conversation
+# Automatio beside a conversation or a record
 
-A panel for customer support products. Ask a question while you answer a customer. An AI agent opens real web pages, finds the answer and gives you the addresses it comes from.
+A panel for customer support products and CRMs. Ask a question while you answer a customer. An AI agent opens real web pages, finds the answer and gives you the addresses it comes from.
 
 ![The panel with an answer](docs/panel.png)
 
@@ -8,6 +8,7 @@ A panel for customer support products. Ask a question while you answer a custome
 |---|---|
 | Crisp | Being prepared for the Crisp Marketplace |
 | Zoho Desk | Being prepared for the Zoho Marketplace. Zoho Desk hosts the files itself and keeps the key |
+| Bitrix24 | Being prepared for the Bitrix24 Market: a tab in leads, deals, contacts and companies, and a page in the menu. Bitrix24 hosts the files itself |
 | LiveChat, HelpDesk | Ready to use as a private app: https://automatio-co.github.io/automatio-sidebar/livechat/ and /helpdesk/. Text takes no new public apps |
 | Chatwoot | Settings > Integrations > Dashboard apps, add `https://automatio-co.github.io/automatio-sidebar/chatwoot/` |
 
@@ -23,11 +24,11 @@ The panel asks for an [Automatio API key](https://automatio.ai/integrations?tab=
 
 ## What is sent
 
-Your question. If you tick "Include this conversation", also the text of its last 20 messages, without private notes and files. LiveChat gives an app no messages, so there only your question is sent. Both go to Automatio ([privacy](https://automatio.ai/privacy)).
+Your question. If you tick "Include this conversation", also the text of its last 20 messages, without private notes and files. LiveChat gives an app no messages, so there only your question is sent. In Bitrix24 it is the record's title, name, company, website and comment, without the phone and mail fields. Both go to Automatio ([privacy](https://automatio.ai/privacy)).
 
-The panel is a static page on GitHub Pages. It has no server of its own, stores nothing outside your browser and counts nobody. The key stays in your browser. In Crisp an admin can also set one key for the whole workspace. Then every operator's browser can use that key.
+The panel is a static page on GitHub Pages. It has no server of its own, stores nothing outside your browser and counts nobody. The key stays in your browser. In Crisp an admin can also set one key for the whole workspace. Then every operator's browser can use that key. Bitrix24 keeps the key in the user's own settings of the app.
 
-The answer is shown as plain text. The app never sends a message: you read the answer, change it and send it yourself.
+The answer is shown as plain text. The app never sends a message: you read the answer, change it and send it yourself. In Bitrix24 you can save it as a comment on the record.
 
 ## Work on it
 

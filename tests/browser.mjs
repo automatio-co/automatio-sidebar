@@ -16,8 +16,9 @@ function serve(page) {
   return page.route(`${base}/**`, (route) => {
     const name = new URL(route.request().url()).pathname.replace("/automatio-sidebar", "");
     const inside = name.endsWith("/") ? `${name}index.html` : name;
-    // Zoho Desk hosts its files itself, so they are not part of the site.
-    const file = name.startsWith("/zohodesk/") ? path.join("dist/zohodesk/app", inside.slice("/zohodesk/".length)) : path.join(site, inside);
+    // Zoho Desk and Bitrix24 host the files themselves, so they are not part of the site.
+    const own = { zohodesk: "dist/zohodesk/app", bitrix24: "dist/bitrix24" }[inside.split("/")[1]];
+    const file = own ? path.join(own, inside.split("/").slice(2).join("/")) : path.join(site, inside);
     return existsSync(file)
       ? route.fulfill({ contentType: TYPES[path.extname(file)], body: readFileSync(file) })
       : route.fulfill({ status: 404 });
@@ -187,6 +188,53 @@ const zohodesk = `
     },
   };`;
 
+/** The parts of the Bitrix24 library the panel uses. Like Bitrix24, it answers with result.data() and result.error(). */
+const bitrix24 = (placement, options) => `
+  const kept = {};
+  const RECORDS = {
+    "2-5": { id: 5, title: "Shop question", companyId: 9, comments: "[p]Our shop is at <b>shop.example.com</b>[/p]<img src=x onerror='window.hacked=1'>" },
+    "4-9": { id: 9, title: "Example Shop", fm: [{ typeId: "WEB", value: "https://shop.example.com" }, { typeId: "PHONE", value: "+1 555 0100" }, { typeId: "EMAIL", value: "ana@shop.example.com" }] },
+  };
+  window.done = [];
+  window.comments = [];
+  window.kept = kept;
+  window.BX24 = {
+    init: (ready) => setTimeout(ready, 0),
+    placement: { info: () => (${JSON.stringify({ placement, options })}) },
+    userOption: { get: (name) => kept[name], set: (name, value) => { kept[name] = value; } },
+    resizeWindow: (width, height) => window.done.push(["size", width, height]),
+    installFinish: () => window.done.push(["finished"]),
+    callMethod: (method, params, back) => {
+      window.done.push([method, params]);
+      let data = true;
+      let error;
+      if (method === "crm.item.get") {
+        const item = RECORDS[params.entityTypeId + "-" + params.id];
+        data = { item };
+        error = item ? undefined : "NOT_FOUND";
+      }
+      if (method === "crm.timeline.comment.add") {
+        error = window.refuse ? "ACCESS_DENIED" : undefined;
+        if (!error) window.comments.push(params.fields);
+      }
+      if (method === "placement.unbind") error = "NOT_BOUND";
+      if (method === "placement.bind" && window.refuse) error = "ACCESS_DENIED";
+      setTimeout(() => back({ error: () => error, data: () => data }), 0);
+    },
+  };`;
+
+async function openBitrix24(file, placement, options, prepare = "") {
+  const page = await browser.newPage({ viewport: { width: 760, height: 720 } });
+  await serve(page);
+  await page.route("https://api.bitrix24.com/**", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: `${bitrix24(placement, options)}${prepare}` })
+  );
+  const calls = await standIn(page);
+  page.on("pageerror", (e) => assert.fail(e.message));
+  await page.goto(`${base}/bitrix24/${file}`);
+  return { page, calls };
+}
+
 const inside = (page, name) => page.frames().find((frame) => frame.url().includes(`/${name}/`));
 
 try {
@@ -267,6 +315,62 @@ try {
   await fifthPage.evaluate(() => window.move({ id: "z2", subject: "Another", description: "" }));
   await fifthPage.getByText("The shop runs on WooCommerce.").waitFor({ state: "hidden" });
 
+  const installing = await openBitrix24("install.html", "DEFAULT", {});
+  await installing.page.getByText("Done. Open a lead").waitFor();
+  const steps = await installing.page.evaluate(() => window.done);
+  assert.deepEqual(steps.at(-1), ["finished"]);
+  assert.deepEqual(
+    steps.filter(([name]) => name === "placement.bind").map(([, { PLACEMENT, HANDLER }]) => [PLACEMENT, HANDLER]),
+    ["LEAD", "DEAL", "CONTACT", "COMPANY"].map((name) => [`CRM_${name}_DETAIL_TAB`, `${base}/bitrix24/index.html`])
+  );
+  const refused = await openBitrix24("install.html", "DEFAULT", {}, "window.refuse = true;");
+  await refused.page.getByText("An administrator has to install the app.").waitFor();
+  assert.equal((await refused.page.evaluate(() => window.done)).some(([name]) => name === "finished"), false);
+  await refused.page.evaluate(() => { window.refuse = false; });
+  await refused.page.locator("#retry").click();
+  await refused.page.getByText("Done. Open a lead").waitFor();
+
+  const deal = await openBitrix24("index.html", "CRM_DEAL_DETAIL_TAB", { ID: "5" });
+  // The example must not be saved into a real record.
+  await deal.page.locator("#example").click();
+  await deal.page.locator("#ask").click();
+  await deal.page.getByText("Yes in hand luggage").waitFor();
+  assert.equal(await deal.page.locator("#note").isVisible(), false);
+  await deal.page.locator("#example-end").click();
+  await deal.page.locator("#key").fill("aut_good");
+  await deal.page.locator("#connect-button").click();
+  await deal.page.locator("#question").fill("What platform does the shop use?");
+  assert.equal(await deal.page.evaluate(() => window.kept.automatio_key), "aut_good");
+  assert.equal(await deal.page.evaluate(() => JSON.stringify(localStorage).includes("aut_good")), false, "the key is in storage that other apps can read");
+  await deal.page.locator("#include").check();
+  await deal.page.locator("#ask").click();
+  await deal.page.getByText("The shop runs on WooCommerce.").waitFor();
+  const dealGoal = deal.calls[0].body.goal;
+  for (const line of ["Subject: Shop question", "Company: Example Shop", "Website: https://shop.example.com", "Comment: Our shop is at shop.example.com"]) {
+    assert.ok(dealGoal.includes(line), `${line} is missing`);
+  }
+  assert.doesNotMatch(dealGoal, /555 0100|ana@/);
+  await deal.page.evaluate(() => { window.refuse = true; });
+  await deal.page.locator("#note").click();
+  await deal.page.getByText("The comment could not be saved.").waitFor();
+  await deal.page.evaluate(() => { window.refuse = false; });
+  await deal.page.locator("#note").click();
+  await deal.page.getByText("Saved as a comment on this record.").waitFor();
+  await deal.page.screenshot({ path: "shots/bitrix24.png" });
+  const [comment] = await deal.page.evaluate(() => window.comments);
+  assert.deepEqual([comment.ENTITY_TYPE, comment.ENTITY_ID], ["deal", 5]);
+  assert.match(comment.COMMENT, /^The shop runs on WooCommerce/);
+  await deal.page.locator("#forget").click();
+  assert.equal(await deal.page.evaluate(() => window.kept.automatio_key), "");
+
+  const menu = await openBitrix24("index.html", "DEFAULT", [], 'kept.automatio_key = "aut_good";');
+  await menu.page.locator("#question").fill("What platform does the shop use?");
+  assert.equal(await menu.page.locator("#include").isVisible(), false);
+  await menu.page.locator("#ask").click();
+  await menu.page.getByText("The shop runs on WooCommerce.").waitFor();
+  assert.equal(await menu.page.locator("#note").isVisible(), false);
+  await menu.page.screenshot({ path: "shots/bitrix24-menu.png" });
+
   // Both must work at 280 pixels without scrolling sideways.
   for (const [{ page }, name] of [[third, "livechat"], [fourth, "helpdesk"]]) {
     await page.setViewportSize({ width: 280, height: 720 });
@@ -285,12 +389,12 @@ try {
     assert.equal(await alone.frame.locator("#work").isVisible(), false);
   }
 
-  for (const { page } of [first, shared, second, third, fourth, { page: fifthPage }]) {
+  for (const { page } of [first, shared, second, third, fourth, { page: fifthPage }, deal, menu]) {
     for (const frame of page.frames()) {
       assert.equal(await frame.evaluate(() => window.hacked), undefined, "Text of an answer was run");
     }
   }
-  console.log("The panels work inside Crisp, Chatwoot, LiveChat, HelpDesk and Zoho Desk pages.");
+  console.log("The panels work inside Crisp, Chatwoot, LiveChat, HelpDesk, Zoho Desk and Bitrix24 pages.");
 } finally {
   await browser.close();
 }

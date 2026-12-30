@@ -36,6 +36,22 @@ const APPS = {
     waiting: "Automatio opens beside a ticket in Zoho Desk.",
     folder: "dist/zohodesk/app",
   },
+  // Bitrix24 hosts the files itself: dist/bitrix24 is the archive. Its library calls the address of the
+  // customer's own Bitrix24, which can be any, so this page may speak to every https address.
+  bitrix24: {
+    product: "Bitrix24",
+    sdk: "https://api.bitrix24.com/api/v1/",
+    record: "record",
+    included: "Sends its title, name, company, website and comment to Automatio with your question. Phone numbers and mail addresses are left out, unless they stand in the comment.",
+    waiting: "Automatio opens in Bitrix24, in a lead, deal, contact or company.",
+    folder: "dist/bitrix24",
+    connect: "https:",
+    keyPlace: "Bitrix24 keeps the key in your own settings of this app. It is sent to Automatio only.",
+    forget: "Remove the API key",
+    write: "Save as a comment",
+    writeHint: "Everyone who can open this record can read the comment.",
+    files: ["open.js", "install.html", "install.js"],
+  },
 };
 const page = readFileSync(path.join(root, "core/page.html"), "utf8");
 
@@ -46,6 +62,9 @@ for (const [name, app] of Object.entries(APPS)) {
     cpSync(path.join(root, "core", file), path.join(folder, file));
   }
   cpSync(path.join(root, "apps", name, "app.js"), path.join(folder, "app.js"));
+  for (const file of app.files || []) {
+    cpSync(path.join(root, "apps", name, file), path.join(folder, file));
+  }
   if (app.vendor) {
     cpSync(path.join(root, "vendor", app.vendor), path.join(folder, app.vendor));
   }
@@ -63,6 +82,14 @@ for (const [name, app] of Object.entries(APPS)) {
       .replaceAll("{{RECORD}}", app.record || "conversation")
       .replace("{{INCLUDED}}", app.included || "Sends the text of its last 20 messages to Automatio with your question.")
       .replace("{{WAITING}}", app.waiting)
+      .replace("{{CONNECT}}", app.connect || "https://automatio.ai")
+      .replace("{{KEY_PLACE}}", app.keyPlace || "The key stays in this browser.")
+      .replace("{{FORGET}}", app.forget || "Remove the API key from this browser")
+      .replace("{{WRITE}}", app.write || "Put in the message box")
+      .replace("{{WRITE_HINT}}", app.writeHint || "Nothing is sent until you send it.")
+      .replace("    <script src=\"app.js\"></script>\n", (line) =>
+        app.files && app.files.includes("open.js") ? `${line}    <script src="open.js"></script>\n` : line
+      )
   );
 }
 const zoho = path.join(root, "dist/zohodesk");

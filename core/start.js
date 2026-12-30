@@ -12,13 +12,14 @@
    *                          and is left out when the product does not give the text to a panel.
    * product.sharedKey()      the key an admin has set for everybody, if the product has such a setting
    * product.request(...)     sends the calls itself, when the product keeps the key and the panel never sees it
-   * product.write(text)      puts an answer into the message box, if the product can do that
+   * product.vault            keeps the key somewhere else than in this browser: load() and save(key)
+   * product.write(text)      puts an answer into the message box, or where product.written says, if the product can do that
    * product.resized(height)  tells the product how much room the panel needs
    */
   function start(product, options = {}) {
     const document = root.document;
     const el = (id) => document.getElementById(id);
-    const vault = Key.createVault(() => root.localStorage);
+    const vault = product.vault || Key.createVault(() => root.localStorage);
     const page = el("work").innerHTML;
     const own = { panel: null, record: null, latest: null, shared: "", example: false };
     const key = () => own.shared || vault.load();
@@ -54,8 +55,10 @@
       const { id, load } = own.record;
       el("include-row").hidden = !load || own.example;
       el("example-row").hidden = !own.example;
-      el("note").hidden = !product.write;
-      el("note-hint").hidden = !product.write;
+      // Where writing saves something at once, the example must not end up in a real record.
+      const canWrite = Boolean(product.write) && !(own.example && product.written);
+      el("note").hidden = !canWrite;
+      el("note-hint").hidden = !canWrite;
       el("forget-row").hidden = Boolean(own.shared || product.request) || own.example;
       el("forget").addEventListener("click", () => {
         vault.save("");
@@ -79,8 +82,11 @@
         loadTicket: load,
         addNote: (text) =>
           product.write(text).then(
-            () => ({ done: true, message: "The answer is in the message box." }),
-            () => ({ done: false, message: "The answer could not be put in the message box. Copy it instead." })
+            () => ({ done: true, message: product.written || "The answer is in the message box." }),
+            () => ({
+              done: false,
+              message: product.notWritten || "The answer could not be put in the message box. Copy it instead.",
+            })
           ),
       });
     }
