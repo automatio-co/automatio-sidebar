@@ -15,7 +15,9 @@ const base = "https://automatio-co.github.io/automatio-sidebar";
 function serve(page) {
   return page.route(`${base}/**`, (route) => {
     const name = new URL(route.request().url()).pathname.replace("/automatio-sidebar", "");
-    const file = path.join(site, name.endsWith("/") ? `${name}index.html` : name);
+    const inside = name.endsWith("/") ? `${name}index.html` : name;
+    // Zoho Desk hosts its files itself, so they are not part of the site.
+    const file = name.startsWith("/zohodesk/") ? path.join("dist/zohodesk/app", inside.slice("/zohodesk/".length)) : path.join(site, inside);
     return existsSync(file)
       ? route.fulfill({ contentType: TYPES[path.extname(file)], body: readFileSync(file) })
       : route.fulfill({ status: 404 });
@@ -163,6 +165,28 @@ const helpdesk = {
     }) };`,
 };
 
+/** The parts of the Zoho Desk SDK the panel uses. Like Zoho, it puts the kept key wherever {{apikey}} stands. */
+const zohodesk = `
+  let ticket = { id: "z1", subject: "Shop question", description: "<div>Our shop is at <b>shop.example.com</b></div><img src=x onerror='window.hacked=1'><div>My code is {{apikey}}</div>" };
+  let shift = null;
+  window.inserted = [];
+  window.sent = [];
+  window.move = (next) => { ticket = next; shift({ ticket_shifted: true }); };
+  window.ZOHODESK = {
+    extension: { onload: async () => ({ instance: { on: (name, handler) => { if (name === "ticket_Shift") shift = handler; } } }) },
+    get: async (name) => ({ status: "success", [name]: ticket }),
+    invoke: async (...call) => { window.inserted.push(call); },
+    request: async (call) => {
+      const filled = JSON.parse(JSON.stringify(call).replaceAll("{{apikey}}", "aut_kept"));
+      window.sent.push(filled);
+      if (filled.headers.Authorization !== "Bearer aut_kept") return JSON.stringify({ statusCode: 401, response: '{"error":"no key"}' });
+      const response = filled.type === "POST"
+        ? { jobId: "job-1", status: "running" }
+        : { jobId: "job-1", status: "completed", creditsSpent: 12, result: "The shop runs on WooCommerce.\\nhttps://shop.example.com/ <b>" };
+      return JSON.stringify({ statusCode: 200, response: JSON.stringify(response) });
+    },
+  };`;
+
 const inside = (page, name) => page.frames().find((frame) => frame.url().includes(`/${name}/`));
 
 try {
@@ -219,6 +243,30 @@ try {
   assert.match(fourth.calls[0].body.goal, /Subject: Shop question/);
   assert.ok(await fourth.frame.getByText("Include this ticket").count());
 
+  const fifthPage = await browser.newPage({ viewport: { width: 380, height: 760 } });
+  await serve(fifthPage);
+  await fifthPage.route("https://static.zohocdn.com/**", (route) => route.fulfill({ contentType: "text/javascript", body: zohodesk }));
+  fifthPage.on("pageerror", (e) => assert.fail(e.message));
+  await fifthPage.goto(`${base}/zohodesk/`);
+  await fifthPage.locator("#question").fill("What platform does the shop use? {{apikey}}");
+  assert.equal(await fifthPage.locator("#key").isVisible(), false);
+  assert.equal(await fifthPage.locator("#forget").isVisible(), false);
+  await fifthPage.locator("#include").check();
+  await fifthPage.locator("#ask").click();
+  await fifthPage.getByText("The shop runs on WooCommerce.").waitFor();
+  const [asked] = await fifthPage.evaluate(() => window.sent);
+  assert.equal(asked.url, "https://automatio.ai/api/v1/agent");
+  assert.match(asked.postBody.goal, /Subject: Shop question/);
+  assert.match(asked.postBody.goal, /Customer: Our shop is at shop\.example\.com\nMy code is/);
+  assert.doesNotMatch(JSON.stringify(asked.postBody), /aut_kept/, "a text pulled the kept key into the question");
+  await fifthPage.screenshot({ path: "shots/zohodesk.png" });
+  await fifthPage.locator("#note").click();
+  await fifthPage.getByText("The answer is in the message box.").waitFor();
+  const insert = (await fifthPage.evaluate(() => window.inserted)).find(([name]) => name === "Insert");
+  assert.deepEqual(insert, ["Insert", "ticket.replyEditor", { content: "The shop runs on WooCommerce.<br>https://shop.example.com/ &lt;b&gt;" }]);
+  await fifthPage.evaluate(() => window.move({ id: "z2", subject: "Another", description: "" }));
+  await fifthPage.getByText("The shop runs on WooCommerce.").waitFor({ state: "hidden" });
+
   // Both must work at 280 pixels without scrolling sideways.
   for (const [{ page }, name] of [[third, "livechat"], [fourth, "helpdesk"]]) {
     await page.setViewportSize({ width: 280, height: 720 });
@@ -237,12 +285,12 @@ try {
     assert.equal(await alone.frame.locator("#work").isVisible(), false);
   }
 
-  for (const { page } of [first, shared, second, third, fourth]) {
+  for (const { page } of [first, shared, second, third, fourth, { page: fifthPage }]) {
     for (const frame of page.frames()) {
       assert.equal(await frame.evaluate(() => window.hacked), undefined, "Text of an answer was run");
     }
   }
-  console.log("The panels work inside Crisp, Chatwoot, LiveChat and HelpDesk pages.");
+  console.log("The panels work inside Crisp, Chatwoot, LiveChat, HelpDesk and Zoho Desk pages.");
 } finally {
   await browser.close();
 }

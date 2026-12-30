@@ -27,11 +27,20 @@ const APPS = {
     record: "ticket",
     waiting: "Automatio opens beside a ticket in HelpDesk.",
   },
+  // Zoho Desk hosts the files itself: dist/zohodesk is the extension, ready to be packed.
+  zohodesk: {
+    product: "Zoho Desk",
+    sdk: "https://static.zohocdn.com/zohodeskmarketplacesdkstatic/developer_sdk/v1/js/ZohoDeskClientSDK.min.js",
+    record: "ticket",
+    included: "Sends its subject and description to Automatio with your question.",
+    waiting: "Automatio opens beside a ticket in Zoho Desk.",
+    folder: "dist/zohodesk/app",
+  },
 };
 const page = readFileSync(path.join(root, "core/page.html"), "utf8");
 
 for (const [name, app] of Object.entries(APPS)) {
-  const folder = path.join(root, "site", name);
+  const folder = path.join(root, app.folder || `site/${name}`);
   mkdirSync(folder, { recursive: true });
   for (const file of ["task.js", "panel.js", "key.js", "example.js", "start.js", "style.css"]) {
     cpSync(path.join(root, "core", file), path.join(folder, file));
@@ -52,7 +61,14 @@ for (const [name, app] of Object.entries(APPS)) {
       .replace("    {{SDK}}\n", sdk ? `    <script src="${sdk}"></script>\n` : "")
       .replace("    {{THEME}}\n", app.theme ? `    <link rel="stylesheet" href="${app.theme}">\n` : "")
       .replaceAll("{{RECORD}}", app.record || "conversation")
+      .replace("{{INCLUDED}}", app.included || "Sends the text of its last 20 messages to Automatio with your question.")
       .replace("{{WAITING}}", app.waiting)
   );
 }
+const zoho = path.join(root, "dist/zohodesk");
+cpSync(path.join(root, "apps/zohodesk/plugin-manifest.json"), path.join(zoho, "plugin-manifest.json"));
+cpSync(path.join(root, "apps/zohodesk/img"), path.join(zoho, "app/img"), { recursive: true });
+mkdirSync(path.join(zoho, "app/translations"), { recursive: true });
+writeFileSync(path.join(zoho, "app/translations/en.json"), "{}\n");
+writeFileSync(path.join(zoho, "resources.json"), "{}\n");
 cpSync(path.join(root, "home"), path.join(root, "site"), { recursive: true });

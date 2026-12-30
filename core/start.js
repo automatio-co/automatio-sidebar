@@ -11,6 +11,7 @@
    * product.open(change)     calls change({ id, load }) when a conversation is opened. `load` reads its text
    *                          and is left out when the product does not give the text to a panel.
    * product.sharedKey()      the key an admin has set for everybody, if the product has such a setting
+   * product.request(...)     sends the calls itself, when the product keeps the key and the panel never sees it
    * product.write(text)      puts an answer into the message box, if the product can do that
    * product.resized(height)  tells the product how much room the panel needs
    */
@@ -41,7 +42,7 @@
       if (!own.record) {
         return;
       }
-      if (!key() && !own.example) {
+      if (!product.request && !key() && !own.example) {
         showKeyForm();
         return;
       }
@@ -55,7 +56,7 @@
       el("example-row").hidden = !own.example;
       el("note").hidden = !product.write;
       el("note-hint").hidden = !product.write;
-      el("forget-row").hidden = Boolean(own.shared) || own.example;
+      el("forget-row").hidden = Boolean(own.shared || product.request) || own.example;
       el("forget").addEventListener("click", () => {
         vault.save("");
         showKeyForm();
@@ -74,7 +75,7 @@
         words: product.words,
         delays: options.delays,
         store: Task.createStore(own.example ? Example.storage() : options.storage || storageOrNothing(), `automatio:${product.name}:`),
-        request: own.example ? Example.request : Key.createRequest(key, options.api),
+        request: own.example ? Example.request : product.request || Key.createRequest(key, options.api),
         loadTicket: load,
         addNote: (text) =>
           product.write(text).then(

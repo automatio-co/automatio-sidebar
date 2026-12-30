@@ -7,7 +7,8 @@ A panel for customer support products. Ask a question while you answer a custome
 | Product | How to add it |
 |---|---|
 | Crisp | Being prepared for the Crisp Marketplace |
-| LiveChat, HelpDesk | Being prepared for the marketplaces of Text |
+| Zoho Desk | Being prepared for the Zoho Marketplace. Zoho Desk hosts the files itself and keeps the key |
+| LiveChat, HelpDesk | Ready to use as a private app: https://automatio-co.github.io/automatio-sidebar/livechat/ and /helpdesk/. Text takes no new public apps |
 | Chatwoot | Settings > Integrations > Dashboard apps, add `https://automatio-co.github.io/automatio-sidebar/chatwoot/` |
 
 Questions that work well:
