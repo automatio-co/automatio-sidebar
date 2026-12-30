@@ -66,9 +66,24 @@
     };
   }
 
+  /**
+   * A page opened straight from the frame of a widget stays under the limits of that frame, and automatio.ai and
+   * others refuse to load like that. Crisp opens links itself, without them.
+   */
+  function openLinksInCrisp($crisp) {
+    root.document.addEventListener("click", (event) => {
+      const link = event.target.closest && event.target.closest("a[href^='https://']");
+      if (link) {
+        event.preventDefault();
+        $crisp.openLink(link.href);
+      }
+    });
+  }
+
   root.AutomatioCrisp = { create, toText };
   root.CRISP_READY_TRIGGER = () => {
     root.document.getElementById("waiting").hidden = true;
+    openLinksInCrisp(root.$crisp);
     root.AutomatioSidebar.start(create(root.$crisp));
   };
 })(window);

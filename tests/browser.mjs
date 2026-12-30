@@ -56,6 +56,10 @@ async function standIn(page) {
   return calls;
 }
 
+/** What Crisp allows in the frame of a widget (read in its app, 2026-12-30). */
+const CRISP_SANDBOX =
+  "allow-same-origin allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-top-navigation-by-user-activation allow-storage-access-by-user-activation";
+
 /** A page of the product with the panel in a frame. */
 async function open(name, host, query = "", sdk = null) {
   const page = await browser.newPage({ viewport: { width: 380, height: 720 } });
@@ -67,7 +71,7 @@ async function open(name, host, query = "", sdk = null) {
   const calls = await standIn(page);
   page.on("pageerror", (e) => console.log(name, e.message));
   await page.route("https://product.example/", (route) =>
-    route.fulfill({ contentType: "text/html", body: `<body style="margin:0"><iframe id="f" src="${base}/${name}/${query}" style="border:0;width:100%;height:700px"></iframe><script>${host}</script>` })
+    route.fulfill({ contentType: "text/html", body: `<body style="margin:0"><iframe id="f"${name === "crisp" ? ` sandbox="${CRISP_SANDBOX}"` : ""} src="${base}/${name}/${query}" style="border:0;width:100%;height:700px"></iframe><script>${host}</script>` })
   );
   await page.goto("https://product.example/");
   return { page, calls, frame: page.frameLocator("#f") };
@@ -116,10 +120,12 @@ const crisp = (settings) => `
     ] },
   };
   window.heights = [];
+  window.links = [];
   addEventListener("message", (event) => {
     const payload = JSON.parse(event.data.payload);
     if (event.data.type === "data") say("data", { namespace: payload.namespace, data: { [payload.namespace]: DATA[payload.namespace] } });
     if (event.data.type === "height") heights.push(payload.payload.value);
+    if (event.data.type === "proxy" && payload.action === "open-link") links.push(payload.data.url);
   });
   frame.addEventListener("load", () => say("init", { widgetId: "w1" }));`;
 
@@ -241,6 +247,14 @@ try {
   const first = await open("crisp", crisp({}), "?session_id=session_1");
   await work(first, "crisp");
   assert.ok((await first.page.evaluate(() => window.heights.at(-1))) > 200, "Crisp is told the height");
+
+  // A window opened by the frame itself could not load automatio.ai.
+  await first.frame.locator("#answer-text a").click();
+  await first.frame.locator("#forget").click();
+  await first.frame.locator("#key-hint a").click();
+  await first.page.waitForFunction(() => window.links.length === 2);
+  assert.deepEqual(await first.page.evaluate(() => window.links), ["https://shop.example.com/", "https://automatio.ai/integrations?tab=api-keys"]);
+  assert.equal(first.page.context().pages().length, 1);
 
   const shared = await open("crisp", crisp({ api_key: "aut_good" }), "?session_id=session_2");
   // Crisp gives a widget at most 350 pixels. The answer must be in them, not below.
