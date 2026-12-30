@@ -190,12 +190,23 @@ try {
   await second.frame.locator("#key").waitFor();
 
   const third = await open("livechat", "", "?theme=dark", livechat);
+  // The recorded example works without a key, sends nothing and leaves nothing behind.
+  await third.frame.locator("#example").click();
+  await third.frame.locator("#ask").click();
+  await third.frame.getByText("Yes in hand luggage").waitFor();
+  await third.page.screenshot({ path: "shots/livechat-example.png" });
+  await third.frame.locator("#note").click();
+  await third.frame.getByText("The answer is in the message box.").waitFor();
+  assert.match((await inside(third.page, "livechat").evaluate(() => window.written))[0], /^Yes in hand luggage/);
+  assert.equal(third.calls.length, 0);
+  assert.equal(await inside(third.page, "livechat").evaluate(() => localStorage.length), 0);
+  await third.frame.locator("#example-end").click();
   await work(third, "livechat", { reads: false, writes: true });
   const dark = await inside(third.page, "livechat").evaluate(() => getComputedStyle(document.body).backgroundColor);
   assert.equal(dark, "rgb(32, 32, 36)");
   await third.frame.locator("#note").click();
   await third.frame.getByText("The answer is in the message box.").waitFor();
-  assert.match((await inside(third.page, "livechat").evaluate(() => window.written))[0], /^The shop runs on WooCommerce/);
+  assert.match((await inside(third.page, "livechat").evaluate(() => window.written)).at(-1), /^The shop runs on WooCommerce/);
   await inside(third.page, "livechat").evaluate(() => {
     window.say("change_theme", { theme: "light" });
     window.say("customer_profile", { id: "c2", chat: { id: "T2" } });

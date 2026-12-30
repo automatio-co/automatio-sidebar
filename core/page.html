@@ -20,9 +20,11 @@
           <button type="submit" id="connect-button" class="primary">Connect</button>
           <p id="key-hint" class="hint"><a href="https://automatio.ai/integrations?tab=api-keys" target="_blank" rel="noopener">Make a key in Automatio</a>: tick "Agent runs", limit the key to "Web &amp; SEO" and "Browser", and set a spend budget. An account is free to start with 1,000 credits, no card. The key stays in this browser.</p>
         </form>
+        <p class="hint">No key yet? <button type="button" id="example" class="link">Try a recorded example</button></p>
       </section>
 
       <div id="work" hidden>
+        <p id="example-row" class="hint" hidden>This is an example: a question Automatio answered on 30 December 2026. Nothing is sent. <button type="button" id="example-end" class="link">Connect my key</button></p>
         <form id="form">
           <label for="question">What do you want to find out?</label>
           <textarea id="question" rows="4" placeholder="Write it in plain words" aria-describedby="missing"></textarea>
@@ -79,6 +81,7 @@
     <script src="task.js"></script>
     <script src="panel.js"></script>
     <script src="key.js"></script>
+    <script src="example.js"></script>
     <script src="start.js"></script>
     <script src="app.js"></script>
   </body>

@@ -5,7 +5,7 @@
 (function (root) {
   "use strict";
 
-  const { AutomatioTask: Task, AutomatioPanel: Panel, AutomatioKey: Key } = root;
+  const { AutomatioTask: Task, AutomatioPanel: Panel, AutomatioKey: Key, AutomatioExample: Example } = root;
 
   /**
    * product.open(change)     calls change({ id, load }) when a conversation is opened. `load` reads its text
@@ -19,7 +19,7 @@
     const el = (id) => document.getElementById(id);
     const vault = Key.createVault(() => root.localStorage);
     const page = el("work").innerHTML;
-    const own = { panel: null, record: null, latest: null, shared: "" };
+    const own = { panel: null, record: null, latest: null, shared: "", example: false };
     const key = () => own.shared || vault.load();
 
     function showKeyForm(message = "") {
@@ -41,7 +41,7 @@
       if (!own.record) {
         return;
       }
-      if (!key()) {
+      if (!key() && !own.example) {
         showKeyForm();
         return;
       }
@@ -51,21 +51,30 @@
       el("work").innerHTML = page;
       el("work").hidden = false;
       const { id, load } = own.record;
-      el("include-row").hidden = !load;
+      el("include-row").hidden = !load || own.example;
+      el("example-row").hidden = !own.example;
       el("note").hidden = !product.write;
       el("note-hint").hidden = !product.write;
-      el("forget-row").hidden = Boolean(own.shared);
+      el("forget-row").hidden = Boolean(own.shared) || own.example;
       el("forget").addEventListener("click", () => {
         vault.save("");
         showKeyForm();
       });
+      el("example-end").addEventListener("click", () => {
+        own.example = false;
+        draw();
+      });
+      if (own.example) {
+        el("question").value = Example.QUESTION;
+        el("question").readOnly = true;
+      }
       own.panel = Panel.createPanel(document, {
         ticketId: id,
         docsUrl: "",
         words: product.words,
         delays: options.delays,
-        store: Task.createStore(options.storage || storageOrNothing(), `automatio:${product.name}:`),
-        request: Key.createRequest(key, options.api),
+        store: Task.createStore(own.example ? Example.storage() : options.storage || storageOrNothing(), `automatio:${product.name}:`),
+        request: own.example ? Example.request : Key.createRequest(key, options.api),
         loadTicket: load,
         addNote: (text) =>
           product.write(text).then(
@@ -109,6 +118,10 @@
     }
 
     el("key-form").addEventListener("submit", connect);
+    el("example").addEventListener("click", () => {
+      own.example = true;
+      draw();
+    });
     document.addEventListener("visibilitychange", () => {
       if (own.panel) {
         own.panel.runner.setSlow(document.hidden);

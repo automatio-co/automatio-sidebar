@@ -33,7 +33,7 @@ const page = readFileSync(path.join(root, "core/page.html"), "utf8");
 for (const [name, app] of Object.entries(APPS)) {
   const folder = path.join(root, "site", name);
   mkdirSync(folder, { recursive: true });
-  for (const file of ["task.js", "panel.js", "key.js", "start.js", "style.css"]) {
+  for (const file of ["task.js", "panel.js", "key.js", "example.js", "start.js", "style.css"]) {
     cpSync(path.join(root, "core", file), path.join(folder, file));
   }
   cpSync(path.join(root, "apps", name, "app.js"), path.join(folder, "app.js"));
