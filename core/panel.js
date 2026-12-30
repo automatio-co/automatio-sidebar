@@ -128,11 +128,21 @@
       show("unsure", state.phase === "idle" && Boolean(saved) && !canShow);
     }
 
+    /** Some products give the panel a few hundred pixels: what is new must not appear below them unseen. */
+    function bringIntoView(state) {
+      const now = { starting: "working", running: "working", error: "problem", ended: "answer" }[state.phase];
+      if (now && now !== own.onShow) {
+        document.documentElement.scrollTop = el(now).offsetTop - 8;
+      }
+      own.onShow = now;
+    }
+
     function render(state) {
       renderBusy(state);
       renderProblem(state);
       renderAnswer(state);
       renderLeft(state);
+      bringIntoView(state);
     }
 
     function updateForm() {

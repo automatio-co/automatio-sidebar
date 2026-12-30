@@ -243,7 +243,11 @@ try {
   assert.ok((await first.page.evaluate(() => window.heights.at(-1))) > 200, "Crisp is told the height");
 
   const shared = await open("crisp", crisp({ api_key: "aut_good" }), "?session_id=session_2");
+  // Crisp gives a widget at most 350 pixels. The answer must be in them, not below.
+  await shared.page.evaluate(() => { document.getElementById("f").style.cssText = "border:0;width:283px;height:350px"; });
   await work(shared, "crisp-shared-key", { shared: true });
+  const lastLine = await inside(shared.page, "crisp").evaluate(() => document.getElementById("credits").getBoundingClientRect().bottom);
+  assert.ok(lastLine <= 350, `the answer ends at ${lastLine}`);
   assert.equal(await shared.frame.locator("#forget").isVisible(), false);
 
   const second = await open("chatwoot", chatwoot);
