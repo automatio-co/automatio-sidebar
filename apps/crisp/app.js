@@ -13,13 +13,20 @@
       .join("\n");
   }
 
+  /**
+   * Crisp sends { conversation: {...} } for the namespace "conversation", and its SDK puts that under `data`.
+   * The documentation shows neither level.
+   */
+  function unwrap(answer, namespace) {
+    const sent = (answer && answer.data) || {};
+    return sent[namespace] || {};
+  }
+
   function create($crisp) {
     const listeners = {};
     $crisp.onDataAcquired = (namespace) => {
       if (listeners[namespace]) {
-        // The SDK puts what Crisp sent one level deeper than its documentation shows.
-        const got = $crisp.data[namespace] || {};
-        listeners[namespace](got.data || got);
+        listeners[namespace](unwrap($crisp.data[namespace], namespace));
       }
     };
 

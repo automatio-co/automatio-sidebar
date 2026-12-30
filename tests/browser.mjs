@@ -118,7 +118,7 @@ const crisp = (settings) => `
   window.heights = [];
   addEventListener("message", (event) => {
     const payload = JSON.parse(event.data.payload);
-    if (event.data.type === "data") say("data", { namespace: payload.namespace, data: DATA[payload.namespace] });
+    if (event.data.type === "data") say("data", { namespace: payload.namespace, data: { [payload.namespace]: DATA[payload.namespace] } });
     if (event.data.type === "height") heights.push(payload.payload.value);
   });
   frame.addEventListener("load", () => say("init", { widgetId: "w1" }));`;
