@@ -1,0 +1,26 @@
+/* The colours of LiveChat and HelpDesk (Text Design System), light and dark. */
+:root {
+  --bg: #fff;
+  --fg: #131317;
+  --muted: #62626d;
+  --border: #c9c9cd;
+  --line: #e2e2e4;
+  --soft: #f3f3f3;
+  --link: #0059e1;
+  --on-link: #fff;
+  --danger: #ae0003;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #202024;
+  --fg: #f6f6f7;
+  --muted: #bcbcc0;
+  --border: rgb(255 255 255 / 20%);
+  --line: rgb(255 255 255 / 10%);
+  --soft: #2b2b2f;
+  --link: #68afff;
+  --on-link: #131317;
+  --danger: #ff8282;
+  color-scheme: dark;
+}

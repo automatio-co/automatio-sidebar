@@ -6,7 +6,8 @@ A panel for customer support products. Ask a question while you answer a custome
 
 | Product | How to add it |
 |---|---|
-| Crisp | Install "Automatio" under Plugins |
+| Crisp | Being prepared for the Crisp Marketplace |
+| LiveChat, HelpDesk | Being prepared for the marketplaces of Text |
 | Chatwoot | Settings > Integrations > Dashboard apps, add `https://automatio-co.github.io/automatio-sidebar/chatwoot/` |
 
 Questions that work well:
@@ -21,7 +22,7 @@ The panel asks for an [Automatio API key](https://automatio.ai/integrations?tab=
 
 ## What is sent
 
-Your question. If you tick "Include this conversation", also the text of its last 20 messages, without private notes and files. Both go to Automatio ([privacy](https://automatio.ai/privacy)).
+Your question. If you tick "Include this conversation", also the text of its last 20 messages, without private notes and files. LiveChat gives an app no messages, so there only your question is sent. Both go to Automatio ([privacy](https://automatio.ai/privacy)).
 
 The panel is a static page on GitHub Pages. It has no server of its own, stores nothing outside your browser and counts nobody. The key stays in your browser. In Crisp an admin can also set one key for the whole workspace. Then every operator's browser can use that key.
 
@@ -32,9 +33,9 @@ The answer is shown as plain text. The app never sends a message: you read the a
 ```
 npm install
 npm test               # the task logic
-npm run test:browser   # the built panels in a real browser, inside pages that speak as Crisp and Chatwoot do
+npm run test:browser   # the built panels in a real browser, inside pages that speak as the products do
 ```
 
-`core` is the panel, `apps/<product>` is the part that knows one product, `tools/build.mjs` puts both into `site`. Every push to `main` that passes the tests is published.
+`core` is the panel, `apps/<product>` is the part that knows one product, `vendor` holds the SDK of LiveChat and HelpDesk, `tools/build.mjs` puts all into `site`. Every push to `main` that passes the tests is published.
 
 Help: support@automatio.ai or an [issue](https://github.com/automatio-co/automatio-sidebar/issues). Licence: MIT.

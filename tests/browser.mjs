@@ -1,5 +1,5 @@
 /**
- * Works the built panels in a real browser, inside pages that speak as Crisp and Chatwoot do.
+ * Works the built panels in a real browser, inside pages that speak as the products do.
  * No product and no Automatio account is needed: the calls to Automatio end at a stand-in.
  */
 import assert from "node:assert/strict";
@@ -54,9 +54,13 @@ async function standIn(page) {
 }
 
 /** A page of the product with the panel in a frame. */
-async function open(name, host, query = "") {
+async function open(name, host, query = "", sdk = null) {
   const page = await browser.newPage({ viewport: { width: 380, height: 720 } });
   await serve(page);
+  if (sdk) {
+    // LiveChat and HelpDesk speak only to their own addresses, so their SDK is stood in for here.
+    await page.route(`${base}/${name}/${sdk.file}`, (route) => route.fulfill({ contentType: "text/javascript", body: sdk.code }));
+  }
   const calls = await standIn(page);
   page.on("pageerror", (e) => console.log(name, e.message));
   await page.route("https://product.example/", (route) =>
@@ -66,7 +70,7 @@ async function open(name, host, query = "") {
   return { page, calls, frame: page.frameLocator("#f") };
 }
 
-async function work({ page, calls, frame }, name, { shared = false } = {}) {
+async function work({ page, calls, frame }, name, { shared = false, reads = true, writes = false } = {}) {
   if (!shared) {
     await frame.locator("#key").fill("aut_bad");
     await frame.locator("#connect-button").click();
@@ -75,19 +79,24 @@ async function work({ page, calls, frame }, name, { shared = false } = {}) {
     await frame.locator("#connect-button").click();
   }
   await frame.locator("#question").fill("What platform does the shop use?");
-  await frame.locator("#include").check();
+  assert.equal(await frame.locator("#include").isVisible(), reads);
+  if (reads) {
+    await frame.locator("#include").check();
+  }
   await frame.locator("#ask").click();
   await frame.getByText("The shop runs on WooCommerce.").waitFor();
   const { goal, idempotencyKey } = calls[0].body;
   assert.match(goal, /What platform does the shop use\?/);
-  assert.match(goal, /Customer: Our shop is at shop\.example\.com/);
-  assert.match(goal, /Support: Hello/);
+  if (reads) {
+    assert.match(goal, /Customer: Our shop is at shop\.example\.com/);
+    assert.match(goal, /Support: Hello/);
+  }
   assert.doesNotMatch(goal, /internal/);
   assert.ok(idempotencyKey);
   assert.equal(calls.filter((call) => call.method === "POST").length, 1);
   assert.equal(await frame.locator("#answer-text a").getAttribute("href"), "https://shop.example.com/");
   assert.equal(await frame.locator("#answer-text img").count(), 0);
-  assert.equal(await frame.locator("#note").isVisible(), false);
+  assert.equal(await frame.locator("#note").isVisible(), writes);
   await page.screenshot({ path: `shots/${name}.png` });
 }
 
@@ -122,6 +131,40 @@ const chatwoot = `
   window.show = (id) => frame.contentWindow.postMessage(context(id), "*");
   addEventListener("message", (event) => event.data === "chatwoot-dashboard-app:fetch-info" && show(7));`;
 
+/** The parts of the LiveChat SDK the panel uses. */
+const livechat = {
+  file: "agentapp.umd.min.js",
+  code: `
+    const on = {};
+    window.written = [];
+    window.say = (name, data) => on[name](data);
+    window.LiveChat = { createDetailsWidget: async () => ({
+      on: (name, handler) => { on[name] = handler; },
+      getCustomerProfile: () => ({ id: "c1", name: "Ana", chat: { id: "T1" }, source: "chats" }),
+      putMessage: async (text) => { window.written.push(text); },
+    }) };`,
+};
+
+/** The parts of the HelpDesk SDK the panel uses. */
+const helpdesk = {
+  file: "helpdesk-sdk.umd.min.js",
+  code: `
+    const on = {};
+    const message = (type, text, isPrivate = false) => ({ type: "message", author: { type }, message: { text, isPrivate } });
+    window.say = (name, data) => on[name](data);
+    window.HelpDesk = { createDetailsWidget: async () => ({
+      on: (name, handler) => { on[name] = handler; },
+      getTicketInfo: () => ({ id: "t1", subject: "Shop question", events: [
+        message("agent", "Hello, how can we help?"),
+        message("agent", "internal note", true),
+        { type: "status", author: { type: "agent" } },
+        message("client", "Our shop is at shop.example.com"),
+      ] }),
+    }) };`,
+};
+
+const inside = (page, name) => page.frames().find((frame) => frame.url().includes(`/${name}/`));
+
 try {
   const first = await open("crisp", crisp({}), "?session_id=session_1");
   await work(first, "crisp");
@@ -146,12 +189,49 @@ try {
   await second.frame.locator("#forget").click();
   await second.frame.locator("#key").waitFor();
 
-  for (const { page } of [first, shared, second]) {
+  const third = await open("livechat", "", "?theme=dark", livechat);
+  await work(third, "livechat", { reads: false, writes: true });
+  const dark = await inside(third.page, "livechat").evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert.equal(dark, "rgb(32, 32, 36)");
+  await third.frame.locator("#note").click();
+  await third.frame.getByText("The answer is in the message box.").waitFor();
+  assert.match((await inside(third.page, "livechat").evaluate(() => window.written))[0], /^The shop runs on WooCommerce/);
+  await inside(third.page, "livechat").evaluate(() => {
+    window.say("change_theme", { theme: "light" });
+    window.say("customer_profile", { id: "c2", chat: { id: "T2" } });
+  });
+  assert.equal(await third.frame.locator("#question").inputValue(), "");
+  assert.equal(await inside(third.page, "livechat").evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(255, 255, 255)");
+
+  const fourth = await open("helpdesk", "", "", helpdesk);
+  await work(fourth, "helpdesk");
+  assert.match(fourth.calls[0].body.goal, /Subject: Shop question/);
+  assert.ok(await fourth.frame.getByText("Include this ticket").count());
+
+  // Both must work at 280 pixels without scrolling sideways.
+  for (const [{ page }, name] of [[third, "livechat"], [fourth, "helpdesk"]]) {
+    await page.setViewportSize({ width: 280, height: 720 });
+    const [wide, room] = await inside(page, name).evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+    assert.ok(wide <= room, `${name} is ${wide} wide in ${room}`);
+  }
+
+  // The real SDK, opened outside the product: no error, the page says where it belongs.
+  for (const name of ["livechat", "helpdesk"]) {
+    const alone = await open(name, "");
+    const problems = [];
+    alone.page.on("pageerror", (e) => problems.push(e.message));
+    await alone.frame.getByText("Automatio opens beside a").waitFor();
+    await alone.page.waitForTimeout(3500);
+    assert.deepEqual(problems, []);
+    assert.equal(await alone.frame.locator("#work").isVisible(), false);
+  }
+
+  for (const { page } of [first, shared, second, third, fourth]) {
     for (const frame of page.frames()) {
       assert.equal(await frame.evaluate(() => window.hacked), undefined, "Text of an answer was run");
     }
   }
-  console.log("The panels work inside Crisp and Chatwoot pages.");
+  console.log("The panels work inside Crisp, Chatwoot, LiveChat and HelpDesk pages.");
 } finally {
   await browser.close();
 }

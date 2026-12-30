@@ -67,7 +67,11 @@
         store: Task.createStore(options.storage || storageOrNothing(), `automatio:${product.name}:`),
         request: Key.createRequest(key, options.api),
         loadTicket: load,
-        addNote: (text) => product.write(text),
+        addNote: (text) =>
+          product.write(text).then(
+            () => ({ done: true, message: "The answer is in the message box." }),
+            () => ({ done: false, message: "The answer could not be put in the message box. Copy it instead." })
+          ),
       });
     }
 

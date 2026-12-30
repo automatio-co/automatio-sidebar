@@ -181,9 +181,7 @@
     async function addNote() {
       el("note").disabled = true;
       el("done").textContent = "";
-      const asked = runner.getState().question;
-      const heading = asked ? `Automatio (AI) was asked: ${asked}` : "Answer from Automatio (AI)";
-      const result = await host.addNote(`${heading}\n\n${own.answer}`);
+      const result = await host.addNote(own.answer);
       el("note").disabled = result.done;
       el("done").textContent = result.message;
     }

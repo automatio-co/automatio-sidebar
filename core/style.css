@@ -235,3 +235,7 @@ textarea {
 #forget-row {
   margin-top: 16px;
 }
+
+#include-row[hidden] ~ #ask {
+  margin-top: 12px;
+}

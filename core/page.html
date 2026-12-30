@@ -8,6 +8,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'{{SDK_ORIGIN}}; style-src 'self'; img-src 'self'; connect-src https://automatio.ai; form-action 'none'; base-uri 'none'">
     <title>Automatio for {{PRODUCT}}</title>
     <link rel="stylesheet" href="style.css">
+    {{THEME}}
   </head>
   <body>
     <main id="panel">
@@ -29,10 +30,10 @@
 
           <div class="tick" id="include-row">
             <input type="checkbox" id="include" aria-describedby="include-hint">
-            <label for="include">Include this conversation</label>
+            <label for="include">Include this {{RECORD}}</label>
             <p id="include-hint" class="hint">Sends the text of its last 20 messages to Automatio with your question.</p>
           </div>
-          <p id="no-ticket" class="error-text" role="alert" hidden>The conversation could not be read. Try again, or untick "Include this conversation".</p>
+          <p id="no-ticket" class="error-text" role="alert" hidden>The {{RECORD}} could not be read. Try again, or untick "Include this {{RECORD}}".</p>
 
           <button type="submit" id="ask">Ask Automatio</button>
         </form>
@@ -66,8 +67,8 @@
         </section>
 
         <p id="left" class="hint" hidden>The task goes on at Automatio. You can read its answer here later.</p>
-        <p id="unsure" class="hint" hidden>The connection was lost after the last question on this conversation. Its task may have started. Look in Automatio before you ask the same again.</p>
-        <button type="button" id="last" class="link" hidden>Show the last task on this conversation</button>
+        <p id="unsure" class="hint" hidden>The connection was lost after the last question on this {{RECORD}}. Its task may have started. Look in Automatio before you ask the same again.</p>
+        <button type="button" id="last" class="link" hidden>Show the last task on this {{RECORD}}</button>
         <p id="forget-row" class="hint"><button type="button" id="forget" class="link">Remove the API key from this browser</button></p>
       </div>
 
