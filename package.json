@@ -1,0 +1,18 @@
+{
+  "name": "automatio-sidebar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Automatio beside a conversation: one panel for several customer support products",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "vitest run",
+    "test:browser": "node tools/build.mjs && node tests/browser.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "~26.1.0",
+    "playwright": "1.58.2",
+    "vitest": "^4.0.0"
+  }
+}

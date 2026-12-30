@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'{{SDK_ORIGIN}}; style-src 'self'; img-src 'self'; connect-src https://automatio.ai; form-action 'none'; base-uri 'none'">
+    <title>Automatio for {{PRODUCT}}</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main id="panel">
+      <section id="connect" hidden>
+        <form id="key-form">
+          <label for="key">Your Automatio API key</label>
+          <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="aut_..." aria-describedby="key-problem key-hint" required>
+          <p id="key-problem" class="error-text" role="alert"></p>
+          <button type="submit" id="connect-button" class="primary">Connect</button>
+          <p id="key-hint" class="hint"><a href="https://automatio.ai/integrations?tab=api-keys" target="_blank" rel="noopener">Make a key in Automatio</a>: tick "Agent runs", limit the key to "Web &amp; SEO" and "Browser", and set a spend budget. An account is free to start with 1,000 credits, no card. The key stays in this browser.</p>
+        </form>
+      </section>
+
+      <div id="work" hidden>
+        <form id="form">
+          <label for="question">What do you want to find out?</label>
+          <textarea id="question" rows="4" placeholder="Write it in plain words" aria-describedby="missing"></textarea>
+          <p id="missing" class="error-text" role="alert" hidden>Write a question first.</p>
+
+          <div class="tick" id="include-row">
+            <input type="checkbox" id="include" aria-describedby="include-hint">
+            <label for="include">Include this conversation</label>
+            <p id="include-hint" class="hint">Sends the text of its last 20 messages to Automatio with your question.</p>
+          </div>
+          <p id="no-ticket" class="error-text" role="alert" hidden>The conversation could not be read. Try again, or untick "Include this conversation".</p>
+
+          <button type="submit" id="ask">Ask Automatio</button>
+        </form>
+
+        <section id="working" role="status" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="working-text"></span>
+          <span id="elapsed" aria-hidden="true"></span>
+          <p class="hint">It can take a few minutes. You can go on working.</p>
+          <button type="button" id="stop" class="link">Stop waiting</button>
+        </section>
+
+        <section id="problem" role="alert" hidden>
+          <p id="problem-text"></p>
+          <p id="problem-action"></p>
+          <p><a id="problem-link" target="_blank" rel="noopener noreferrer">Open Automatio</a></p>
+          <button type="button" id="again">Try again</button>
+        </section>
+
+        <section id="answer" aria-live="polite" hidden>
+          <h2>Answer</h2>
+          <div id="answer-text" tabindex="0"></div>
+          <p id="answer-check" class="hint">Written by an AI agent. Check it before you use it.</p>
+          <div id="answer-tools">
+            <button type="button" id="copy">Copy</button>
+            <button type="button" id="note">Put in the message box</button>
+            <p id="note-hint" class="hint">Nothing is sent until you send it.</p>
+          </div>
+          <p id="done" role="status"></p>
+          <p id="credits" class="hint"></p>
+        </section>
+
+        <p id="left" class="hint" hidden>The task goes on at Automatio. You can read its answer here later.</p>
+        <p id="unsure" class="hint" hidden>The connection was lost after the last question on this conversation. Its task may have started. Look in Automatio before you ask the same again.</p>
+        <button type="button" id="last" class="link" hidden>Show the last task on this conversation</button>
+        <p id="forget-row" class="hint"><button type="button" id="forget" class="link">Remove the API key from this browser</button></p>
+      </div>
+
+      <p id="waiting" class="hint">{{WAITING}}</p>
+    </main>
+
+    {{SDK}}
+    <script src="task.js"></script>
+    <script src="panel.js"></script>
+    <script src="key.js"></script>
+    <script src="start.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

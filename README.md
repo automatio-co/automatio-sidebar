@@ -1,0 +1,40 @@
+# Automatio beside a conversation
+
+A panel for customer support products. Ask a question while you answer a customer. An AI agent opens real web pages, finds the answer and gives you the addresses it comes from.
+
+![The panel with an answer](docs/panel.png)
+
+| Product | How to add it |
+|---|---|
+| Crisp | Install "Automatio" under Plugins |
+| Chatwoot | Settings > Integrations > Dashboard apps, add `https://automatio-co.github.io/automatio-sidebar/chatwoot/` |
+
+Questions that work well:
+
+- `What platform does this customer's website run on?`
+- `Find the page in the docs of Stripe that explains this error.`
+- `Is there an outage at Cloudflare right now? Give me the status page.`
+
+## The key
+
+The panel asks for an [Automatio API key](https://automatio.ai/integrations?tab=api-keys) once. Tick "Agent runs", limit the key to "Web & SEO" and "Browser", and set a spend budget. An account is free to start with 1,000 credits, no card. Each question uses credits, and the panel shows how many.
+
+## What is sent
+
+Your question. If you tick "Include this conversation", also the text of its last 20 messages, without private notes and files. Both go to Automatio ([privacy](https://automatio.ai/privacy)).
+
+The panel is a static page on GitHub Pages. It has no server of its own, stores nothing outside your browser and counts nobody. The key stays in your browser. In Crisp an admin can also set one key for the whole workspace. Then every operator's browser can use that key.
+
+The answer is shown as plain text. The app never sends a message: you read the answer, change it and send it yourself.
+
+## Work on it
+
+```
+npm install
+npm test               # the task logic
+npm run test:browser   # the built panels in a real browser, inside pages that speak as Crisp and Chatwoot do
+```
+
+`core` is the panel, `apps/<product>` is the part that knows one product, `tools/build.mjs` puts both into `site`. Every push to `main` that passes the tests is published.
+
+Help: support@automatio.ai or an [issue](https://github.com/automatio-co/automatio-sidebar/issues). Licence: MIT.
